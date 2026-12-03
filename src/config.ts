@@ -5,10 +5,18 @@ function int(name: string, fallback: number): number {
   return Number.isNaN(value) ? fallback : value;
 }
 
+function price(name: string): number | undefined {
+  const value = Number.parseFloat(process.env[name] ?? '');
+  return Number.isNaN(value) ? undefined : value;
+}
+
 export const config = {
   port: int('PORT', 3000),
   provider: process.env.LLM_PROVIDER === 'anthropic' ? 'anthropic' : 'simulado',
   anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-opus-5-5',
   maxTokens: int('MAX_TOKENS', 16000),
   maxSteps: int('MAX_STEPS', 6),
+  // vazio desliga a gravação em arquivo
+  runsFile: process.env.RUNS_FILE ?? 'data/execucoes.jsonl',
+  priceOverride: { inputPerMTok: price('PRICE_INPUT_PER_MTOK'), outputPerMTok: price('PRICE_OUTPUT_PER_MTOK') },
 };

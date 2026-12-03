@@ -10,7 +10,9 @@ interface DoneCall {
   isError: boolean;
 }
 
-const USAGE = { inputTokens: 0, outputTokens: 0 };
+const NO_USAGE = { inputTokens: 0, outputTokens: 0 };
+// sem modelo não há tokens de verdade; a conta usa a regra aproximada de 4 caracteres por token
+const tokens = (value: unknown) => Math.ceil(JSON.stringify(value ?? '').length / 4);
 
 const OFFENSES = ['idiota', 'imbecil', 'burro', 'otario', 'lixo', 'vagabund', 'golpista', 'vou te matar', 'vou acabar com voce'];
 
@@ -61,8 +63,18 @@ export class SimulatedProvider implements LLMProvider {
     const last = request.messages[start];
     const question = last?.role === 'user' ? last.text : '';
 
-    if (request.jsonSchema) return this.text(JSON.stringify(this.moderate(question)));
-    return this.attend(question, request.messages.slice(0, start), request.messages.slice(start + 1));
+    const response = request.jsonSchema
+      ? this.text(JSON.stringify(this.moderate(question)))
+      : this.attend(question, request.messages.slice(0, start), request.messages.slice(start + 1));
+
+    const sent = request.messages.map((message) => ({ ...message, raw: undefined }));
+    return {
+      ...response,
+      usage: {
+        inputTokens: tokens(request.system) + tokens(sent) + tokens(request.tools),
+        outputTokens: tokens(response.text) + (response.toolCalls.length ? tokens(response.toolCalls) : 0),
+      },
+    };
   }
 
   private attend(question: string, history: Message[], turn: Message[]): LLMResponse {
@@ -161,11 +173,11 @@ export class SimulatedProvider implements LLMProvider {
   }
 
   private text(text: string): LLMResponse {
-    return { text, toolCalls: [], usage: USAGE };
+    return { text, toolCalls: [], usage: NO_USAGE };
   }
 
   private call(name: string, input: unknown): LLMResponse {
     this.counter += 1;
-    return { text: '', toolCalls: [{ id: `sim_${this.counter}`, name, input }], usage: USAGE };
+    return { text: '', toolCalls: [{ id: `sim_${this.counter}`, name, input }], usage: NO_USAGE };
   }
 }
