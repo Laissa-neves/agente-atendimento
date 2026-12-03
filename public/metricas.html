@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Métricas do agente</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; color: #1f2933; background: #f3f5f7; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: #fff; border-bottom: 1px solid #dde2e7; }
+    h1 { font-size: 16px; margin: 0; }
+    h2 { font-size: 14px; margin: 24px 0 8px; }
+    a { color: #2f5fb3; font-size: 13px; }
+    main { max-width: 1040px; margin: 0 auto; padding: 16px; }
+    .filters { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+    select, button { padding: 6px 10px; border: 1px solid #c8d0d8; border-radius: 6px; background: #fff; font-size: 13px; cursor: pointer; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+    .card { background: #fff; border: 1px solid #dde2e7; border-radius: 8px; padding: 12px; }
+    .card span { display: block; font-size: 12px; color: #66727f; }
+    .card strong { display: block; font-size: 20px; margin-top: 4px; }
+    .note { font-size: 12px; color: #66727f; margin: 8px 0 0; }
+    .scroll { overflow-x: auto; background: #fff; border: 1px solid #dde2e7; border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eef1f4; white-space: nowrap; }
+    th { font-size: 12px; color: #66727f; font-weight: 600; }
+    td.question { white-space: normal; min-width: 220px; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tr:last-child td { border-bottom: 0; }
+    .tag { display: inline-block; padding: 1px 6px; border-radius: 4px; background: #eef1f4; font-size: 11px; margin-right: 4px; }
+    .tag.fail { background: #fdecec; }
+    .empty { color: #66727f; padding: 16px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Métricas do agente</h1>
+    <a href="/">Voltar ao chat</a>
+  </header>
+  <main>
+    <div class="filters">
+      <label for="source">Origem</label>
+      <select id="source">
+        <option value="">Todas</option>
+        <option value="chat">Chat</option>
+        <option value="eval">Evals</option>
+      </select>
+      <button id="reload" type="button">Atualizar</button>
+    </div>
+
+    <h2>Resumo</h2>
+    <div class="cards" id="cards"></div>
+    <p class="note" id="note"></p>
+
+    <h2>Ferramentas</h2>
+    <div class="scroll"><table id="tools"></table></div>
+
+    <h2>Últimas execuções</h2>
+    <div class="scroll"><table id="runs"></table></div>
+  </main>
+
+  <script>
+    const source = document.getElementById('source');
+    const usd = (value) => 'US$ ' + value.toFixed(value < 0.01 ? 6 : 4);
+    const ms = (value) => (value >= 1000 ? (value / 1000).toFixed(1) + ' s' : value + ' ms');
+    const int = (value) => value.toLocaleString('pt-BR');
+    const stopLabel = { answer: 'respondeu', step_limit: 'limite de etapas', error: 'erro' };
+
+    function el(tag, text, className) {
+      const node = document.createElement(tag);
+      if (text !== undefined) node.textContent = text;
+      if (className) node.className = className;
+      return node;
+    }
+
+    function row(tag, cells) {
+      const tr = document.createElement('tr');
+      for (const cell of cells) {
+        const [content, className] = Array.isArray(cell) ? cell : [cell];
+        const node = el(tag, typeof content === 'string' ? content : undefined, className);
+        if (typeof content !== 'string') node.append(...content);
+        tr.append(node);
+      }
+      return tr;
+    }
+
+    function empty(table, text) {
+      const td = el('td', text, 'empty');
+      const tr = document.createElement('tr');
+      tr.append(td);
+      table.replaceChildren(tr);
+    }
+
+    async function load() {
+      const query = source.value ? '?source=' + source.value : '';
+      const [metrics, runs] = await Promise.all([
+        fetch('/metrics' + query).then((r) => r.json()),
+        fetch('/runs' + (query ? query + '&' : '?') + 'limit=50').then((r) => r.json()),
+      ]);
+
+      const cards = [
+        ['Execuções', int(metrics.runs)],
+        ['Responderam', int(metrics.answered)],
+        ['Limite de etapas', int(metrics.stepLimit)],
+        ['Erros', int(metrics.errors)],
+        ['Latência média', ms(metrics.avgLatencyMs)],
+        ['Latência p95', ms(metrics.p95LatencyMs)],
+        ['Chamadas ao modelo', String(metrics.avgModelCalls).replace('.', ',') + ' por pergunta'],
+        ['Tokens de entrada', int(metrics.inputTokens)],
+        ['Tokens de saída', int(metrics.outputTokens)],
+        ['Custo estimado', usd(metrics.costUsd)],
+        ['Custo por pergunta', usd(metrics.avgCostUsd)],
+      ];
+      document.getElementById('cards').replaceChildren(...cards.map(([label, value]) => {
+        const card = el('div', undefined, 'card');
+        card.append(el('span', label), el('strong', value));
+        return card;
+      }));
+      document.getElementById('note').textContent =
+        `Custo calculado com o preço de ${metrics.model}: US$ ${metrics.pricing.inputPerMTok} por milhão de tokens de entrada e US$ ${metrics.pricing.outputPerMTok} de saída. No modo simulado os tokens são estimados.`;
+
+      const tools = document.getElementById('tools');
+      if (!metrics.tools.length) empty(tools, 'Nenhuma ferramenta chamada ainda.');
+      else tools.replaceChildren(
+        row('th', ['Ferramenta', ['Chamadas', 'num'], ['Erros', 'num']]),
+        ...metrics.tools.map((t) => row('td', [t.name, [int(t.calls), 'num'], [int(t.errors), 'num']])),
+      );
+
+      const table = document.getElementById('runs');
+      if (!runs.length) return empty(table, 'Nenhuma execução registrada. Faça uma pergunta no chat ou rode npm run eval.');
+      table.replaceChildren(
+        row('th', ['Quando', 'Origem', 'Pergunta', 'Ferramentas', 'Resultado', ['Chamadas', 'num'], ['Tokens', 'num'], ['Custo', 'num'], ['Latência', 'num']]),
+        ...runs.map((r) => row('td', [
+          new Date(r.at).toLocaleString('pt-BR'),
+          r.source,
+          [r.question, 'question'],
+          [r.tools.map((t) => el('span', t.name, t.ok ? 'tag' : 'tag fail'))],
+          stopLabel[r.stopped],
+          [String(r.modelCalls), 'num'],
+          [int(r.inputTokens) + ' / ' + int(r.outputTokens), 'num'],
+          [usd(r.costUsd), 'num'],
+          [ms(r.latencyMs), 'num'],
+        ])),
+      );
+    }
+
+    source.onchange = load;
+    document.getElementById('reload').onclick = load;
+    load();
+  </script>
+</body>
+</html>
