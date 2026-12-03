@@ -197,6 +197,48 @@
           }
         }
       }
+    },
+    {
+      "name": "Métricas: resumo",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/metrics",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "metrics"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Métricas: últimas execuções do chat",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/runs?source=chat&limit=20",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "runs"
+          ],
+          "query": [
+            {
+              "key": "source",
+              "value": "chat"
+            },
+            {
+              "key": "limit",
+              "value": "20"
+            }
+          ]
+        }
+      }
     }
   ],
   "variable": [
