@@ -76,6 +76,10 @@ curl -X POST http://localhost:3000/moderation \
   -d '{"text":"A internet caiu três vezes essa semana."}'
 ```
 
+### Postman
+
+A coleção em `postman/agente-atendimento.postman_collection.json` tem essas e outras requisições prontas. A primeira pergunta guarda o `sessionId`, e a seguinte continua a mesma conversa.
+
 ## API
 
 | Método | Rota | O que faz |
