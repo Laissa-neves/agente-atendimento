@@ -1,24 +1,28 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { z } from 'zod';
 import { AgentResult } from '../agent/loop';
 import { estimateCost, Pricing } from './pricing';
 
-export interface RunRecord {
-  id: string;
-  at: string;
-  source: 'chat' | 'eval';
-  provider: string;
-  model: string;
-  question: string;
-  tools: { name: string; ok: boolean }[];
-  modelCalls: number;
-  stopped: AgentResult['stopped'] | 'error';
-  inputTokens: number;
-  outputTokens: number;
-  costUsd: number;
-  latencyMs: number;
-}
+// o arquivo pode ter sido editado à mão ou escrito por outra versão; só entra o que tem este formato
+const runRecordSchema = z.object({
+  id: z.string(),
+  at: z.string(),
+  source: z.enum(['chat', 'eval']),
+  provider: z.string(),
+  model: z.string(),
+  question: z.string(),
+  tools: z.array(z.object({ name: z.string(), ok: z.boolean() })),
+  modelCalls: z.number(),
+  stopped: z.enum(['answer', 'step_limit', 'error']),
+  inputTokens: z.number(),
+  outputTokens: z.number(),
+  costUsd: z.number(),
+  latencyMs: z.number(),
+});
+
+export type RunRecord = z.infer<typeof runRecordSchema>;
 
 export interface RunSummary {
   runs: number;
@@ -107,40 +111,56 @@ export function summarize(records: RunRecord[]): RunSummary {
 // guarda as últimas execuções em memória e, com arquivo configurado, uma linha de JSON por execução
 export class RunLog {
   private records: RunRecord[] = [];
+  private loadedAt = 0;
 
   constructor(
     private file?: string,
     private limit = 500,
   ) {
-    if (file && fs.existsSync(file)) {
-      const lines = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean);
-      for (const line of lines.slice(-limit)) {
-        try {
-          this.records.push(JSON.parse(line));
-        } catch {
-          // linha corrompida não impede a leitura das outras
-        }
+    this.reload();
+  }
+
+  // o npm run eval grava no mesmo arquivo em outro processo; relê quando o arquivo muda
+  private reload(): void {
+    if (!this.file || !fs.existsSync(this.file)) return;
+    const changedAt = fs.statSync(this.file).mtimeMs;
+    if (changedAt === this.loadedAt) return;
+
+    const records: RunRecord[] = [];
+    for (const line of fs.readFileSync(this.file, 'utf8').split('\n')) {
+      if (!line) continue;
+      try {
+        const parsed = runRecordSchema.safeParse(JSON.parse(line));
+        if (parsed.success) records.push(parsed.data);
+      } catch {
+        // linha corrompida não impede a leitura das outras
       }
     }
+    this.records = records.slice(-this.limit);
+    this.loadedAt = changedAt;
   }
 
   add(record: RunRecord): RunRecord {
+    this.reload();
     this.records.push(record);
     if (this.records.length > this.limit) this.records.shift();
     if (this.file) {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
       fs.appendFileSync(this.file, `${JSON.stringify(record)}\n`);
+      this.loadedAt = fs.statSync(this.file).mtimeMs;
     }
     return record;
   }
 
   // mais recentes primeiro
   list(limit = 50, source?: RunRecord['source']): RunRecord[] {
+    this.reload();
     const filtered = source ? this.records.filter((r) => r.source === source) : this.records;
     return filtered.slice(-limit).reverse();
   }
 
   summary(source?: RunRecord['source']): RunSummary {
+    this.reload();
     return summarize(source ? this.records.filter((r) => r.source === source) : this.records);
   }
 }

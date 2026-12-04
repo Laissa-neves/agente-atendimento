@@ -98,10 +98,22 @@ describe('registro das execuções', () => {
   it('grava em arquivo e recarrega ao iniciar', () => {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'runs-')), 'pasta', 'execucoes.jsonl');
     new RunLog(file).add(record({ id: 'a' }));
-    fs.appendFileSync(file, 'linha quebrada\n');
+    fs.appendFileSync(file, 'linha quebrada\n{}\n');
     new RunLog(file).add(record({ id: 'b' }));
 
     expect(new RunLog(file).list().map((r) => r.id)).toEqual(['b', 'a']);
+  });
+
+  it('enxerga o que outro processo gravou no mesmo arquivo', () => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'runs-')), 'execucoes.jsonl');
+    const server = new RunLog(file);
+    server.add(record({ id: 'a' }));
+
+    fs.appendFileSync(file, `${JSON.stringify(record({ id: 'b', source: 'eval' }))}\n`);
+    fs.utimesSync(file, new Date(), new Date(Date.now() + 5000));
+
+    expect(server.list().map((r) => r.id)).toEqual(['b', 'a']);
+    expect(server.summary('eval').runs).toBe(1);
   });
 });
 
