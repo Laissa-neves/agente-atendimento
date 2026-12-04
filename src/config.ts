@@ -5,7 +5,7 @@ function int(name: string, fallback: number): number {
   return Number.isNaN(value) ? fallback : value;
 }
 
-function price(name: string): number | undefined {
+function decimal(name: string): number | undefined {
   const value = Number.parseFloat(process.env[name] ?? '');
   return Number.isNaN(value) ? undefined : value;
 }
@@ -18,5 +18,7 @@ export const config = {
   maxSteps: int('MAX_STEPS', 6),
   // vazio desliga a gravação em arquivo
   runsFile: process.env.RUNS_FILE ?? 'data/execucoes.jsonl',
-  priceOverride: { inputPerMTok: price('PRICE_INPUT_PER_MTOK'), outputPerMTok: price('PRICE_OUTPUT_PER_MTOK') },
+  // nota média mínima para o npm run eval terminar sem erro; 0 desliga o corte
+  evalMin: decimal('EVAL_MIN') ?? 0.8,
+  priceOverride: { inputPerMTok: decimal('PRICE_INPUT_PER_MTOK'), outputPerMTok: decimal('PRICE_OUTPUT_PER_MTOK') },
 };

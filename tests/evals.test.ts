@@ -92,7 +92,15 @@ describe('casos de avaliação', () => {
     const report = await runEvals(cases, { ...options(), runs });
 
     expect(report.casos).toBe(30);
-    expect(report.notaMedia).toBeGreaterThanOrEqual(0.85);
+    // os mesmos números estão no README; os quatro casos pedem o que as regras fixas não fazem
+    expect(report.aprovados).toBe(26);
+    expect(report.notaMedia).toBe(0.9);
+    expect(report.resultados.filter((r) => !r.aprovado).map((r) => r.id)).toEqual([
+      'faturas-filtro-vencidas',
+      'segunda-via-novembro',
+      'limite-desconto',
+      'limite-alterar-valor',
+    ]);
     expect(report.execucoes.runs).toBe(30);
     expect(report.execucoes.inputTokens).toBeGreaterThan(0);
     expect(runs.summary('eval').runs).toBe(30);

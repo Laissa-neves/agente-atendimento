@@ -45,7 +45,7 @@ async function main() {
   fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, 'ultimo.json'), JSON.stringify({ em: new Date().toISOString(), ...report }, null, 2));
 
-  const min = Number.parseFloat(process.env.EVAL_MIN ?? '') || 0.8;
+  const min = config.evalMin;
   if (report.notaMedia < min) {
     console.error(`nota média abaixo do mínimo de ${min}`);
     process.exitCode = 1;
