@@ -64,9 +64,9 @@ A resposta traz o texto final e o caminho que o agente fez:
   ],
   "stopped": "answer",
   "modelCalls": 4,
-  "usage": { "inputTokens": 3180, "outputTokens": 148 },
-  "costUsd": 0.01568,
-  "latencyMs": 2
+  "usage": { "inputTokens": 3298, "outputTokens": 96 },
+  "costUsd": 0.015112,
+  "latencyMs": 4
 }
 ```
 
@@ -134,7 +134,7 @@ A nota de cada caso é a média de duas partes:
 | Ferramentas | 1 se a sequência chamada é igual à esperada, 0,5 se são as mesmas ferramentas em outra ordem ou quantidade, 0 nos demais casos |
 | Resposta | Fração dos trechos de `contem` que aparecem na resposta, sem diferenciar acento ou maiúsculas. Um item pode ser uma lista de alternativas. Qualquer trecho de `nao_contem` zera a parte |
 
-O caso é aprovado com nota a partir de 0,8, e o que para no limite de etapas ou falha no modelo recebe zero. Cada caso roda em um banco novo. O script mostra o resultado por caso, a nota média, os tokens, o custo estimado e a latência, salva tudo em `evals/resultados/ultimo.json` e termina com erro se a média ficar abaixo de `EVAL_MIN` (0,8 por padrão), o que permite usar no CI.
+O caso é aprovado com nota a partir de 0,8, e o que para no limite de etapas ou falha no modelo recebe zero. Cada caso roda em um banco novo. O script mostra o resultado por caso, a nota média, os tokens, o custo estimado e a latência, salva tudo em `evals/resultados/ultimo.json` e termina com erro se a média ficar abaixo de `EVAL_MIN` (0,8 por padrão; 0 desliga o corte), o que permite usar no CI.
 
 Com o provedor simulado, o resultado atual é 26 de 30, nota média 0,900. Os quatro casos que falham mostram o limite das regras fixas: filtrar só as faturas vencidas, escolher a fatura de um mês específico e abrir chamado para pedido de desconto ou de alteração de valor. Para avaliar um modelo de verdade, rode com `LLM_PROVIDER=anthropic`. Essa execução consome tokens da conta.
 
@@ -144,9 +144,10 @@ Toda pergunta do chat e todo caso de eval geram um registro:
 
 ```json
 {
+  "id": "3f1c9a52-7d0e-4b86-a1f4-5c2e8b9d6a10",
   "at": "2026-12-01T14:03:11.512Z",
   "source": "chat",
-  "provider": "anthropic",
+  "provider": "simulado",
   "model": "claude-opus-5-5",
   "question": "Gere a segunda via da fatura de marina.duarte@exemplo.com",
   "tools": [
@@ -156,10 +157,10 @@ Toda pergunta do chat e todo caso de eval geram um registro:
   ],
   "modelCalls": 4,
   "stopped": "answer",
-  "inputTokens": 3180,
-  "outputTokens": 148,
-  "costUsd": 0.01568,
-  "latencyMs": 5210
+  "inputTokens": 3298,
+  "outputTokens": 96,
+  "costUsd": 0.015112,
+  "latencyMs": 4
 }
 ```
 
